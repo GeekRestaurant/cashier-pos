@@ -19,3 +19,7 @@
 | Wrong key | Error message | Passed |
 | Empty or low cash | "Enter at least" message | Passed |
 | Stop the mock server | "Cannot reach the server" | Passed |
+| Search A1002 | Only A1002 shown | Passed |
+| Search A9999 | "No open order with that number" | Passed |
+| Create order with no items | "Choose at least one item" | Passed |
+| Create order, then pay it | Order created, change shown | Passed |
