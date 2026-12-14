@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grazia Cashier</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Grazia Cashier</h1>
+  <form id="login">
+    <input id="name" placeholder="Your name">
+    <input id="key" type="password" placeholder="Cashier key" required>
+    <button>Start shift</button>
+  </form>
+</header>
+<p id="message" role="status">Enter your cashier key to see orders.</p>
+<main>
+  <section><h2>Open orders</h2><div id="list"></div></section>
+  <section id="detail"><p>Select an order.</p></section>
+</main>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
