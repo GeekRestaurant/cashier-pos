@@ -1,11 +1,19 @@
-/* Replace these with the palette on page 1 of the requirements PDF. */
-:root { --bg:#fff; --text:#222; --main:#8b1e1e; --line:#ddd; }
-body { font-family: system-ui, sans-serif; margin:0; padding:16px; background:var(--bg); color:var(--text); }
-header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; border-bottom:3px solid var(--main); }
+/* Palette from page 1 of the Business User Requirements. */
+:root {
+  --ink:#0B0B0B; --paper:#F5F0E8; --cream:#E8E1D6; --red:#981D18;
+  --signal:#C53327; --orange:#EE6D1C; --glow:#FFB326; --gray:#6B6B6B;
+}
+body { font-family: system-ui, sans-serif; margin:0; padding:16px; background:var(--paper); color:var(--ink); }
+header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; padding:0 16px; background:var(--ink); color:var(--paper); border-bottom:4px solid var(--orange); }
 main { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:24px; }
-input, button { font:inherit; padding:10px; }
-button { background:var(--main); color:#fff; border:0; border-radius:6px; cursor:pointer; }
+input, button { font:inherit; padding:10px; border:1px solid var(--gray); border-radius:6px; }
+button { background:var(--red); color:var(--paper); border:0; cursor:pointer; }
+button:hover { background:var(--signal); }
 button:disabled { opacity:.5; }
-.order { display:block; width:100%; margin:6px 0; text-align:left; background:var(--bg); color:var(--text); border:1px solid var(--line); }
-.order.selected { border:3px solid var(--main); }
+details { background:var(--cream); padding:12px; border-radius:6px; }
+#menu label { display:flex; justify-content:space-between; align-items:center; margin:4px 0; }
+#menu input { width:70px; }
+#search { width:100%; box-sizing:border-box; }
+.order { display:block; width:100%; margin:6px 0; text-align:left; background:var(--cream); color:var(--ink); }
+.order:hover, .order.selected { background:var(--glow); }
 #message { font-weight:600; }

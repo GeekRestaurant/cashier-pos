@@ -10,14 +10,17 @@
 <header>
   <h1>Grazia Cashier</h1>
   <form id="login">
-    <input id="name" placeholder="Your name">
+    <input id="name" placeholder="Your name" required>
     <input id="key" type="password" placeholder="Cashier key" required>
     <button>Start shift</button>
   </form>
 </header>
 <p id="message" role="status">Enter your cashier key to see orders.</p>
 <main>
-  <section><h2>Open orders</h2><div id="list"></div></section>
+  <section><details><summary>New order for a customer</summary><div id="menu"></div><button id="create">Create order</button></details>
+    <h2>Open orders</h2>
+    <input id="search" placeholder="Search order number, e.g. A1001">
+    <div id="list"></div></section>
   <section id="detail"><p>Select an order.</p></section>
 </main>
 <script src="config.js"></script>

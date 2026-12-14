@@ -56,13 +56,15 @@ const find = no => orders.find(o => o.order_no === no);
 const statusOf = no => { const o = find(no); return o ? o.payment_status : ''; };
 
 function renderList() {
-  $('list').replaceChildren(...orders.map(o => {
+  const wanted = $('search').value.trim().toUpperCase();
+  const shown = orders.filter(o => o.order_no.includes(wanted));
+  $('list').replaceChildren(...shown.map(o => {
     const label = `${o.order_no}: ₱${o.total}, ${o.payment_status === 'PAID' ? 'paid' : 'to pay'}`;
     const button = el('button', label, o.order_no === selectedNo ? 'order selected' : 'order');
     button.onclick = () => { selectedNo = o.order_no; renderList(); renderDetail(); };
     return button;
   }));
-  if (!orders.length) $('list').append(el('p', 'No open orders.'));
+  if (!shown.length) $('list').append(el('p', wanted ? 'No open order with that number.' : 'No open orders.'));
 }
 
 // Only redrawn on selection or status change, so typing is not erased by polling.
@@ -102,6 +104,7 @@ async function act(button, work) {
   try { await work(); }
   catch (error) { showError(error); }
   await loadOrders();
+  renderDetail();
   busy = false;
   button.disabled = false;
 }
@@ -123,6 +126,37 @@ function cancelOrder(order, button) {
   });
 }
 
+$('search').oninput = renderList;
+
+// Menu and prices always come from the server, never typed into the app.
+async function loadMenu() {
+  try {
+    const menu = await api('/api/v1/menu');
+    $('menu').replaceChildren(...menu.map(item => {
+      const row = el('label', `${item.name} (₱${item.price})`);
+      const quantity = el('input', '');
+      Object.assign(quantity, { type: 'number', min: 0, max: 20, value: 0 });
+      quantity.dataset.id = item.id;
+      row.append(quantity);
+      return row;
+    }));
+  } catch (error) { showError(error); }
+}
+
+$('create').onclick = () => {
+  const inputs = [...$('menu').querySelectorAll('input')];
+  const items = inputs.map(i => ({ id: i.dataset.id, quantity: Number(i.value) })).filter(i => i.quantity !== 0);
+  if (!items.length) return say('Choose at least one item.');
+  if (items.some(i => !Number.isInteger(i.quantity) || i.quantity < 1 || i.quantity > 20)) return say('Quantities must be whole numbers from 1 to 20.');
+  act($('create'), async () => {
+    const order = await api('/api/v1/orders', 'POST', { items });
+    inputs.forEach(i => { i.value = 0; });
+    selectedNo = order.order_no;
+    $('search').value = '';
+    say(order.order_no + ' created. Record the payment.');
+  });
+};
+
 $('login').onsubmit = async event => {
   event.preventDefault();
   clearInterval(timer);
@@ -133,6 +167,7 @@ $('login').onsubmit = async event => {
   renderList();
   renderDetail();
   if (await loadOrders()) {
+    await loadMenu();
     say('Orders refresh every 4 seconds.');
     timer = setInterval(loadOrders, 4000);
   }
