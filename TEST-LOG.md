@@ -23,3 +23,9 @@
 | Search A9999 | "No open order with that number" | Passed |
 | Create order with no items | "Choose at least one item" | Passed |
 | Create order, then pay it | Order created, change shown | Passed |
+| Pay with cash | Receipt shows cash and change | Passed |
+| Pay with QR Ph | QR image shows, receipt says QRPH | Passed |
+| Pay with card | Receipt says CARD | Passed |
+| Print receipt | Print window opens | Passed |
+| Cancel an order | Order leaves the list | Passed |
+| Open a paid order | Receipt opens, no payment asked | Passed |
