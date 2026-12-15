@@ -5,8 +5,13 @@ let orders = [];
 let selectedNo = null;
 let busy = false;
 let timer = null;
+let menu = [];
+let cart = {};          // item id -> quantity
+let category = 'All';
+let filter = 'All';
 
 const $ = id => document.getElementById(id);
+const money = n => Math.round(n * 100) / 100;
 const say = text => { $('message').textContent = text; };
 
 // Creates an element using textContent, so server text is never run as HTML.
@@ -53,28 +58,57 @@ async function loadOrders() {
 }
 
 const find = no => orders.find(o => o.order_no === no);
-const statusOf = no => { const o = find(no); return o ? o.payment_status : ''; };
+const statusOf = no => { const o = find(no); return o ? statusText(o) : ''; };
+
+// Same rules as the public display in the API contract.
+function statusText(order) {
+  if (order.payment_status === 'PENDING') return 'Waiting for payment';
+  return order.fulfillment_status === 'READY' ? 'Ready' : 'Preparing';
+}
+
+function tabs(id, names, active, choose) {
+  $(id).replaceChildren(...names.map(name => {
+    const tab = el('button', name, name === active ? 'tab active' : 'tab');
+    tab.onclick = () => choose(name);
+    return tab;
+  }));
+}
+
+// Shown but switched off until the backend can save these choices.
+function comingSoon(title, labels) {
+  const group = el('div', '', 'tabs');
+  group.append(el('span', title + ' (waiting for backend):'));
+  labels.forEach(label => {
+    const button = el('button', label, 'tab');
+    button.disabled = true;
+    group.append(button);
+  });
+  return group;
+}
 
 function renderList() {
+  tabs('filters', ['All', 'Waiting for payment', 'Preparing', 'Ready'], filter, name => { filter = name; renderList(); });
   const wanted = $('search').value.trim().toUpperCase();
-  const shown = orders.filter(o => o.order_no.includes(wanted));
+  const shown = orders.filter(o => o.order_no.includes(wanted) && (filter === 'All' || statusText(o) === filter));
   $('list').replaceChildren(...shown.map(o => {
-    const label = `${o.order_no}: ₱${o.total}, ${o.payment_status === 'PAID' ? 'paid' : 'to pay'}`;
-    const button = el('button', label, o.order_no === selectedNo ? 'order selected' : 'order');
+    const button = el('button', `${o.order_no}  ₱${o.total}`, o.order_no === selectedNo ? 'order selected' : 'order');
+    button.append(el('span', statusText(o), 'badge ' + statusText(o).split(' ')[0]));
     button.onclick = () => { selectedNo = o.order_no; renderList(); renderDetail(); };
     return button;
   }));
-  if (!shown.length) $('list').append(el('p', wanted ? 'No open order with that number.' : 'No open orders.'));
+  if (!shown.length) $('list').append(el('p', 'No matching open order.'));
 }
 
 // Only redrawn on selection or status change, so typing is not erased by polling.
 function renderDetail() {
   const box = $('detail');
   const order = find(selectedNo);
-  box.dataset.status = order ? order.payment_status : '';
+  box.classList.toggle('receipt', !!order && order.payment_status === 'PAID');
+  box.dataset.status = order ? statusText(order) : '';
   if (!order) return box.replaceChildren(el('p', 'Select an order.'));
 
-  const parts = [el('h2', 'Order ' + order.order_no)];
+  const paid = order.payment_status === 'PAID';
+  const parts = [el('h2', (paid ? 'Receipt ' : 'Order ') + order.order_no), el('p', statusText(order))];
   order.items.forEach(i => parts.push(el('p', `${i.quantity} × ${i.name}: ₱${i.line_total}`)));
   parts.push(el('h3', 'Total: ₱' + order.total));
 
@@ -85,15 +119,109 @@ function renderDetail() {
     input.step = 'any';
     input.placeholder = 'Cash received';
     const pay = el('button', 'Record payment');
-    pay.onclick = () => recordPayment(order, input.value, pay);
-    parts.push(input, pay);
+    pay.onclick = () => recordPayment(order, method, input.value, pay);
+    const preview = el('p', '');
+    input.oninput = () => {
+      const change = Number(input.value) - order.total;
+      preview.textContent = input.value === '' ? '' : change < 0 ? `Short by ₱${money(-change)}` : `Change: ₱${money(change)}`;
+    };
+    const quick = el('div', '', 'tabs');
+    [order.total, 200, 500, 1000].filter((v, i) => i === 0 || v > order.total).forEach((value, i) => {
+      const button = el('button', i === 0 ? 'Exact' : '₱' + value, 'tab');
+      button.onclick = () => { input.value = value; input.oninput(); };
+      quick.append(button);
+    });
+    // Cash needs an amount. QRPH and card are checked outside the app, then confirmed here.
+    let method = 'CASH';
+    const cashBox = el('div', '');
+    const qr = el('img', '', 'qr');
+    qr.alt = 'Store QR Ph code';
+    qr.onerror = () => qr.replaceWith(el('p', 'No QR image yet. Add qr.png to the app folder.'));
+    qr.src = 'qr.png';
+    const qrBox = el('div', '');
+    qrBox.append(qr);
+    cashBox.append(quick, input, preview);
+    const note = el('p', '');
+    const choices = el('div', '', 'tabs');
+    const choose = chosen => {
+      method = chosen;
+      [...choices.children].forEach(b => { b.className = b.dataset.method === chosen ? 'tab active' : 'tab'; });
+      cashBox.hidden = chosen !== 'CASH';
+      qrBox.hidden = chosen !== 'QRPH';
+      note.textContent = chosen === 'QRPH' ? `Ask the customer to scan the store's QR Ph code and pay ₱${order.total}. Check that it arrived.`
+        : chosen === 'CARD' ? `Charge ₱${order.total} on the card terminal. Check that it was approved.` : '';
+      pay.textContent = chosen === 'CASH' ? 'Record payment' : 'Confirm ' + (chosen === 'QRPH' ? 'QR Ph' : 'card') + ' payment';
+    };
+    [['CASH', 'Cash'], ['QRPH', 'QR Ph'], ['CARD', 'Card']].forEach(([value, label]) => {
+      const button = el('button', label, 'tab');
+      button.dataset.method = value;
+      button.onclick = () => choose(value);
+      choices.append(button);
+    });
+    choose('CASH');
+    parts.push(comingSoon('Discount', ['Senior Citizen', 'PWD']), el('p', 'Mode of payment'), choices, note, qrBox, cashBox, pay);
   } else if (order.payment) {
-    parts.push(el('p', `Paid ₱${order.payment.amount_received}, change ₱${order.payment.change}`));
+    parts.push(el('p', `Paid by: ${order.payment.method}`), el('p', `Amount received: ₱${order.payment.amount_received}`), el('p', `Change: ₱${order.payment.change}`), el('p', 'Thank you for dining at Grazia!'));
   }
   const cancel = el('button', 'Cancel order');
   cancel.onclick = () => cancelOrder(order, cancel);
   parts.push(el('p', ''), cancel);
-  box.replaceChildren(...parts);
+  if (!paid) return box.replaceChildren(...parts);
+
+  // A paid order is shown as a pop-up receipt.
+  const print = el('button', 'Print');
+  print.onclick = () => window.print();
+  const next = el('button', 'New order');
+  next.onclick = () => { selectedNo = null; renderList(); renderDetail(); };
+  const actions = el('div', '', 'tabs actions');
+  actions.append(print, next, cancel);
+  const paper = buildReceipt(order);
+  paper.append(actions);
+  box.replaceChildren(paper);
+}
+
+// One receipt line: label on the left, value on the right.
+function line(left, right, className = '') {
+  const row = el('div', '', 'line ' + className);
+  row.append(el('span', left), el('span', right));
+  return row;
+}
+
+const peso = n => '₱' + Number(n).toFixed(2);
+const rule = () => el('div', '', 'rule');
+
+// Every value comes from the order the server saved.
+function buildReceipt(order) {
+  const pay = order.payment || {};
+  const paper = el('div', '', 'paper');
+  const count = order.items.reduce((sum, i) => sum + i.quantity, 0);
+  paper.append(
+    el('h1', 'Grazia'),
+    el('div', 'Handcrafted with love'),
+    el('div', 'SCHOOL DEMO - NOT AN OFFICIAL RECEIPT', 'small'),
+    rule(),
+    el('div', 'ORDER NO.'),
+    el('div', order.order_no, 'number'),
+    line('Date', new Date(pay.paid_at || order.created_at).toLocaleString('en-PH')),
+    line('Cashier', String(pay.cashier || '-').replace('cashier:', '')),
+    rule(),
+    line('QTY  ITEM', 'AMOUNT', 'bold'));
+  order.items.forEach(i => {
+    paper.append(line(`${i.quantity}    ${i.name}`, peso(i.line_total)));
+    if (i.quantity > 1) paper.append(el('div', `@ ${peso(i.unit_price)} each`, 'each'));
+  });
+  paper.append(
+    rule(),
+    line('Items', String(count)),
+    line('TOTAL', peso(order.total), 'total'),
+    line(pay.method === 'QRPH' ? 'QR Ph' : pay.method === 'CARD' ? 'Card' : 'Cash', peso(pay.amount_received ?? order.total)),
+    line('Change', peso(pay.change ?? 0)),
+    rule(),
+    el('div', 'Thank you for dining with us!'),
+    el('div', 'Please wait for your number.'),
+    el('div', '', 'barcode'),
+    el('div', order.order_no, 'small'));
+  return paper;
 }
 
 // Blocks double clicks while a request is being sent.
@@ -109,12 +237,14 @@ async function act(button, work) {
   button.disabled = false;
 }
 
-function recordPayment(order, value, button) {
-  const amount = Number(value);
-  if (value === '' || amount < order.total) return say('Enter at least ₱' + order.total + '.');
+function recordPayment(order, method, value, button) {
+  const cash = method === 'CASH';
+  const amount = cash ? Number(value) : order.total;
+  if (cash && (value === '' || amount < order.total)) return say('Enter at least ₱' + order.total + '.');
+  if (!cash && !confirm(`Was the ₱${order.total} payment received?`)) return;
   act(button, async () => {
-    await api(`/api/v1/orders/${order.order_no}/payment`, 'PATCH', { method: 'CASH', amount_received: amount });
-    say(`${order.order_no} paid. Change: ₱${Math.round((amount - order.total) * 100) / 100}`);
+    await api(`/api/v1/orders/${order.order_no}/payment`, 'PATCH', { method, amount_received: amount });
+    say(`${order.order_no} paid. ` + (cash ? `Change: ₱${money(amount - order.total)}` : `Method: ${method}`));
   });
 }
 
@@ -131,31 +261,59 @@ $('search').oninput = renderList;
 // Menu and prices always come from the server, never typed into the app.
 async function loadMenu() {
   try {
-    const menu = await api('/api/v1/menu');
-    $('menu').replaceChildren(...menu.map(item => {
-      const row = el('label', `${item.name} (₱${item.price})`);
-      const quantity = el('input', '');
-      Object.assign(quantity, { type: 'number', min: 0, max: 20, value: 0 });
-      quantity.dataset.id = item.id;
-      row.append(quantity);
-      return row;
-    }));
+    menu = await api('/api/v1/menu');
+    renderMenu();
   } catch (error) { showError(error); }
 }
 
+function renderMenu() {
+  tabs('categories', ['All', ...new Set(menu.map(i => i.category))], category, name => { category = name; renderMenu(); });
+  $('menu').replaceChildren(...menu.filter(i => category === 'All' || i.category === category).map(item => {
+    const card = el('button', item.name, 'card');
+    card.append(el('small', '₱' + item.price));
+    card.onclick = () => changeCart(item.id, 1);
+    return card;
+  }));
+}
+
+function changeCart(id, step) {
+  const quantity = Math.min(20, (cart[id] || 0) + step);
+  if (quantity > 0) cart[id] = quantity; else delete cart[id];
+  renderCart();
+}
+
+// The total here is a preview; the server calculates the real one.
+function renderCart() {
+  let total = 0;
+  const rows = Object.entries(cart).map(([id, quantity]) => {
+    const item = menu.find(i => i.id === id);
+    total += item.price * quantity;
+    const row = el('div', '', 'row');
+    const minus = el('button', '−', 'tab');
+    const plus = el('button', '+', 'tab');
+    minus.onclick = () => changeCart(id, -1);
+    plus.onclick = () => changeCart(id, 1);
+    row.append(el('span', `${quantity} × ${item.name}`), minus, plus);
+    return row;
+  });
+  $('cart').replaceChildren(...(rows.length ? [...rows, el('h3', 'Total: ₱' + money(total))] : [el('p', 'Cart is empty.')]));
+}
+
 $('create').onclick = () => {
-  const inputs = [...$('menu').querySelectorAll('input')];
-  const items = inputs.map(i => ({ id: i.dataset.id, quantity: Number(i.value) })).filter(i => i.quantity !== 0);
+  const items = Object.entries(cart).map(([id, quantity]) => ({ id, quantity }));
   if (!items.length) return say('Choose at least one item.');
-  if (items.some(i => !Number.isInteger(i.quantity) || i.quantity < 1 || i.quantity > 20)) return say('Quantities must be whole numbers from 1 to 20.');
   act($('create'), async () => {
     const order = await api('/api/v1/orders', 'POST', { items });
-    inputs.forEach(i => { i.value = 0; });
+    cart = {};
+    renderCart();
     selectedNo = order.order_no;
+    filter = 'All';
     $('search').value = '';
     say(order.order_no + ' created. Record the payment.');
   });
 };
+
+$('create').before(comingSoon('Order type', ['Dine in', 'Take out']));
 
 $('login').onsubmit = async event => {
   event.preventDefault();
@@ -164,6 +322,8 @@ $('login').onsubmit = async event => {
   staffName = $('name').value.trim();
   selectedNo = null;
   orders = [];
+  cart = {};
+  renderCart();
   renderList();
   renderDetail();
   if (await loadOrders()) {
