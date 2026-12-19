@@ -284,7 +284,7 @@ function buildReceipt(order) {
   const names = { CASH: 'Cash', QRPH: 'QR Ph', CARD: 'Card' };
   const paper = el('div', '', 'paper');
   paper.append(
-    el('h1', 'Geek Restaurant'),
+    el('h1', 'Grazia Restaurant'),
     el('div', 'SCHOOL DEMO - NOT AN OFFICIAL RECEIPT', 'small'),
     rule(), el('div', 'ORDER NO.'), el('div', order.order_no, 'number'),
     line('Date', new Date(order.created_at).toLocaleString('en-PH')));
