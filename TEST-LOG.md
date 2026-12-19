@@ -29,3 +29,6 @@
 | Print receipt | Print window opens | Passed |
 | Cancel an order | Order leaves the list | Passed |
 | Open a paid order | Receipt opens, no payment asked | Passed |
+| Open A1001 (waiting) | Summary shows Order type "Not set", Payment "Not chosen yet" | Passed |
+| Open A1002, then pick QR Ph | Payment changes to "QR Ph (selected by you)" | Passed |
+| Open a paid order | Receipt shows order type (if known) and how it was paid | Passed |

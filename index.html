@@ -15,19 +15,27 @@
     <input id="key" type="password" placeholder="Cashier key" required>
     <button>Start shift</button>
   </form>
+  <div id="shift" hidden><span id="who"></span> <button id="end" class="tab">End shift</button></div>
 </header>
 <p id="message" role="status">Enter your cashier key to see orders.</p>
-<div class="hero"><h2>Savor every little temptation.</h2><p>Handcrafted with love, served with a touch of romance.</p></div>
 <main>
-  <section><details open><summary>New order for a customer</summary>
-      <div id="categories" class="tabs"></div><div id="menu"></div>
-      <h3>Cart</h3><div id="cart"><p>Cart is empty.</p></div>
-      <button id="create">Create order</button></details>
+  <section class="panel" id="left">
     <h2>Open orders</h2>
     <div id="filters" class="tabs"></div>
     <input id="search" placeholder="Search order number, e.g. A1001">
-    <div id="list"></div></section>
-  <section id="detail"><p>Select an order.</p></section>
+    <div id="list"></div>
+    <div id="detail"><p>Select an order.</p></div>
+  </section>
+  <section class="panel" id="right">
+    <h2>New order for a customer</h2>
+    <div id="categories" class="tabs"></div>
+    <div id="menu"></div>
+    <div id="cartbar">
+      <h3>Cart</h3>
+      <div id="cart"><p>Cart is empty.</p></div>
+      <button id="create">Create order</button>
+    </div>
+  </section>
 </main>
 <script src="config.js"></script>
 <script src="app.js"></script>
